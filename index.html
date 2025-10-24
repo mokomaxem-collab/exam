@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>اختبار الهرمونات</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #8ec5fc, #e0c3fc);
+      padding: 20px;
+      direction: rtl;
+      text-align: center;
+      color: #333;
+    }
+    h1 {
+      margin-bottom: 10px;
+    }
+    .login, .quiz, .result {
+      max-width: 600px;
+      margin: 20px auto;
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+    }
+    input, button {
+      font-size: 1rem;
+      padding: 10px;
+      margin: 5px 0;
+      width: 100%;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background: #6a11cb;
+      background: linear-gradient(to right, #2575fc, #6a11cb);
+      color: white;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+    button:hover {
+      background: linear-gradient(to right, #6a11cb, #2575fc);
+    }
+    .question {
+      margin: 20px 0;
+      font-weight: bold;
+      font-size: 1.2rem;
+    }
+    .answers label {
+      display: block;
+      margin: 8px 0;
+      cursor: pointer;
+    }
+    .feedback {
+      margin-top: 15px;
+      font-weight: bold;
+      font-size: 1.1rem;
+      color: green;
+    }
+    .feedback.wrong {
+      color: red;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login">
+    <h1>تسجيل دخول الطالب</h1>
+    <input type="text" id="studentName" placeholder="اسم الطالب" />
+    <input type="text" id="parentPhone" placeholder="رقم ولي الأمر" />
+    <button id="loginBtn">دخول</button>
+  </div>
+
+  <div class="quiz" style="display:none;">
+    <h2>اختبار الهرمونات</h2>
+    <div id="questionContainer"></div>
+    <button id="nextBtn" style="display:none;">التالي</button>
+    <button id="submitBtn" style="display:none;">إرسال الإجابات</button>
+  </div>
+
+  <div class="result" style="display:none;">
+    <h2>النتيجة النهائية</h2>
+    <div id="resultText"></div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <script>
+    // إعداد Firebase config من مشروعك في Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyBDXiO7NcSK_4Wymeru2gkY1-Q07TbJ3f4",
+      authDomain: "examapp-6e280.firebaseapp.com",
+      projectId: "examapp-6e280",
+      storageBucket: "examapp-6e280.appspot.com",
+      messagingSenderId: "578087138039",
+      appId: "1:578087138039:web:f127f77efb6c2bdef859f2"
+    };
+
+    // تهيئة Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // أسئلة مع إجابات وتفسيرات
+    const questions = [
+      {
+        question: "ما هو الهرمون المسؤول عن تنظيم مستوى السكر في الدم؟",
+        options: ["الإنسولين", "الأدرينالين", "الأستروجين", "الكورتيزول"],
+        answer: 0,
+        explanation: "الإنسولين هو الهرمون المسؤول عن خفض مستوى السكر في الدم."
+      },
+      // أضف 19 سؤال آخر بنفس الصيغة
+      {
+        question: "أي هرمون يُفرز من الغدة الدرقية؟",
+        options: ["الأدرينالين", "الثيروكسين", "الكورتيزول", "البرولاكتين"],
+        answer: 1,
+        explanation: "الثيروكسين هو هرمون يفرز من الغدة الدرقية ويساعد في تنظيم الأيض."
+      },
+      {
+        question: "ما هو دور هرمون الكورتيزول؟",
+        options: ["تنظيم التوتر والضغط", "زيادة مستوى السكر", "تحفيز النمو", "تنظيم حرارة الجسم"],
+        answer: 0,
+        explanation: "الكورتيزول يساعد الجسم في الاستجابة للضغط والتوتر."
+      },
+      {
+        question: "أين تُفرز هرمونات الأنسولين؟",
+        options: ["الكبد", "البنكرياس", "الغدة الدرقية", "الغدة الكظرية"],
+        answer: 1,
+        explanation: "الأنسولين يُفرز من البنكرياس."
+      },
+      {
+        question: "ما هو هرمون الأستروجين مسؤول عن؟",
+        options: ["تنظيم الدورة الشهرية", "إفراز الحليب", "زيادة النشاط", "تقليل التوتر"],
+        answer: 0,
+        explanation: "الأستروجين ينظم الدورة الشهرية عند النساء."
+      },
+      {
+        question: "أي من التالي هو هرمون نمو؟",
+        options: ["الأدرينالين", "هرمون النمو", "البروجستيرون", "الكورتيزول"],
+        answer: 1,
+        explanation: "هرمون النمو مسؤول عن نمو الجسم."
+      },
+      {
+        question: "ما هو الهرمون المسؤول عن رد الفعل السريع في الجسم؟",
+        options: ["الأدرينالين", "الإنسولين", "الثيروكسين", "البرولاكتين"],
+        answer: 0,
+        explanation: "الأدرينالين يُفرز في حالات الطوارئ لزيادة سرعة رد الفعل."
+      },
+      {
+        question: "ما وظيفة هرمون البرولاكتين؟",
+        options: ["إنتاج الحليب", "تنظيم ضغط الدم", "تنظيم السكر", "تحفيز النمو"],
+        answer: 0,
+        explanation: "البرولاكتين مسؤول عن إنتاج الحليب في الثدي."
+      },
+      {
+        question: "أي هرمون يُطلق عليه هرمون 'القتال أو الهروب'؟",
+        options: ["الكورتيزول", "الأدرينالين", "الإنسولين", "الأستروجين"],
+        answer: 1,
+        explanation: "الأدرينالين يُعرف بهرمون 'القتال أو الهروب' لأنه يجهز الجسم للطوارئ."
+      },
+      {
+        question: "ما هو دور هرمون البروجستيرون؟",
+        options: ["تحضير الرحم للحمل", "زيادة النشاط", "تنظيم الأيض", "خفض ضغط الدم"],
+        answer: 0,
+        explanation: "البروجستيرون يحضر الرحم لاستقبال الجنين."
+      },
+      {
+        question: "أين تفرز هرمونات الغدة الكظرية؟",
+        options: ["المخ", "الكبد", "الغدة الكظرية", "البنكرياس"],
+        answer: 2,
+        explanation: "تفرز الغدة الكظرية عدة هرمونات مثل الأدرينالين والكورتيزول."
+      },
+      {
+        question: "ما هو هرمون الثيروكسين مسؤول عن؟",
+        options: ["تنظيم الأيض", "تنظيم التوتر", "إفراز الحليب", "تنظيم السكر"],
+        answer: 0,
+        explanation: "الثيروكسين ينظم معدل الأيض في الجسم."
+      },
+      {
+        question: "ما دور هرمون الأوكسيتوسين؟",
+        options: ["تحفيز الولادة", "زيادة نشاط القلب", "تنظيم ضغط الدم", "تحفيز النمو"],
+        answer: 0,
+        explanation: "الأوكسيتوسين يحفز تقلصات الرحم أثناء الولادة."
+      },
+      {
+        question: "أي هرمون يُفرز لتحفيز إنتاج الحليب؟",
+        options: ["البرولاكتين", "الأدرينالين", "الإنسولين", "الكورتيزول"],
+        answer: 0,
+        explanation: "البرولاكتين يحفز إنتاج الحليب."
+      },
+      {
+        question: "ما هو هرمون الجلوكاجون؟",
+        options: ["هرمون يخفض السكر", "هرمون يرفع مستوى السكر", "هرمون يسبب النوم", "هرمون يساعد على الهضم"],
+        answer: 1,
+        explanation: "الجلوكاجون يرفع مستوى السكر في الدم."
+      },
+      {
+        question: "أين تُفرز هرمونات الغدة النخامية؟",
+        options: ["الكبد", "الغدة النخامية", "الكلى", "المعدة"],
+        answer: 1,
+        explanation: "الغدة النخامية تفرز عدة هرمونات تتحكم في غدد أخرى."
+      },
+      {
+        question: "ما هو دور هرمون الأنسولين؟",
+        options: ["خفض مستوى السكر", "زيادة مستوى السكر", "تنظيم التوتر", "تحفيز النمو"],
+        answer: 0,
+        explanation: "الأنسولين يخفض مستوى السكر في الدم."
+      },
+      {
+        question: "أي هرمون يُفرز من الغدة الكظرية في الاستجابة للتوتر؟",
+        options: ["الكورتيزول", "الأدرينالين", "الإنسولين", "البرولاكتين"],
+        answer: 0,
+        explanation: "الكورتيزول هو هرمون التوتر."
+      },
+      {
+        question: "ما هو هرمون الثيروكسين؟",
+        options: ["هرمون الغدة الدرقية", "هرمون البنكرياس", "هرمون الكبد", "هرمون الكلى"],
+        answer: 0,
+        explanation: "هرمون الغدة الدرقية الذي ينظم الأيض."
+      },
+      {
+        question: "ما هو هرمون الجريلين؟",
+        options: ["هرمون الجوع", "هرمون السعادة", "هرمون النوم", "هرمون النمو"],
+        answer: 0,
+        explanation: "الجريلين يُعرف بهرمون الجوع لأنه يحفز الشهية."
+      }
+    ];
+
+    let currentQuestion = 0;
+    let score = 0;
+    let userAnswers = [];
+
+    const loginDiv = document.querySelector(".login");
+    const quizDiv = document.querySelector(".quiz");
+    const resultDiv = document.querySelector(".result");
+    const questionContainer = document.getElementById("questionContainer");
+    const nextBtn = document.getElementById("nextBtn");
+    const submitBtn = document.getElementById("submitBtn");
+    const resultText = document.getElementById("resultText");
+    const loginBtn = document.getElementById("loginBtn");
+
+    let studentName = "";
+    let parentPhone = "";
+
+    function showQuestion() {
+      const q = questions[currentQuestion];
+      let html = `<div class="question">${currentQuestion + 1}. ${q.question}</div><div class="answers">`;
+      q.options.forEach((opt, i) => {
+        html += `
+          <label>
+            <input type="radio" name="answer" value="${i}" />
+            ${opt}
+          </label>
+        `;
+      });
+      html += "</div>";
+      questionContainer.innerHTML = html;
+      nextBtn.style.display = "none";
+      submitBtn.style.display = currentQuestion === questions.length - 1 ? "block" : "none";
+    }
+
+    questionContainer.addEventListener("change", () => {
+      nextBtn.style.display = "block";
+    });
+
+    nextBtn.addEventListener("click", () => {
+      const selected = document.querySelector('input[name="answer"]:checked');
+      if (!selected) return alert("اختار إجابة عشان تكمل!");
+      userAnswers[currentQuestion] = parseInt(selected.value);
+
+      if (userAnswers[currentQuestion] === questions[currentQuestion].answer) {
+        alert("صح يا شاطر!");
+        score++;
+      } else {
+        alert(`غلط يا حيوان! الإجابة الصحيحة: ${questions[currentQuestion].options[questions[currentQuestion].answer]}`);
+      }
+
+      currentQuestion++;
+      if (currentQuestion < questions.length) {
+        showQuestion();
+      } else {
+        nextBtn.style.display = "none";
+        submitBtn.style.display = "block";
+        questionContainer.innerHTML = "<b>خلصت كل الأسئلة! اضغط إرسال الإجابات عشان تشوف النتيجة.</b>";
+      }
+    });
+
+    submitBtn.addEventListener("click", async () => {
+      // حفظ النتائج في Firebase
+      try {
+        await db.collection("results").add({
+          studentName,
+          parentPhone,
+          score,
+          answers: userAnswers,
+          timestamp: new Date()
+        });
+        showResult();
+      } catch (error) {
+        alert("حصل خطأ في حفظ البيانات، حاول مرة أخرى.");
+        console.error(error);
+      }
+    });
+
+    function showResult() {
+      loginDiv.style.display = "none";
+      quizDiv.style.display = "none";
+      resultDiv.style.display = "block";
+
+      let explanationHtml = "";
+      userAnswers.forEach((ans, i) => {
+        const q = questions[i];
+        explanationHtml += `<p><strong>السؤال ${i + 1}:</strong> ${q.question}<br>`;
+        if (ans === q.answer) {
+          explanationHtml += `<span style="color:green;">صح يا شاطر! إجابتك: ${q.options[ans]}</span>`;
+        } else {
+          explanationHtml += `<span style="color:red;">غلط يا حيوان! إجابتك: ${q.options[ans] || "لم تجب"}</span><br>`;
+          explanationHtml += `<b>الإجابة الصحيحة:</b> ${q.options[q.answer]}<br>`;
+          explanationHtml += `<i>${q.explanation}</i>`;
+        }
+        explanationHtml += "</p><hr>";
+      });
+
+      resultText.innerHTML = `<h3>علامتك: ${score} من ${questions.length}</h3>` + explanationHtml;
+    }
+
+    loginBtn.addEventListener("click", () => {
+      studentName = document.getElementById("studentName").value.trim();
+      parentPhone = document.getElementById("parentPhone").value.trim();
+
+      if (!studentName || !parentPhone) {
+        alert("من فضلك املأ جميع الحقول.");
+        return;
+      }
+
+      loginDiv.style.display = "none";
+      quizDiv.style.display = "block";
+      showQuestion();
+    });
+  </script>
+</body>
+</html>
